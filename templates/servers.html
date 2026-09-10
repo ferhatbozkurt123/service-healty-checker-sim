@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Sunucular - Log İzleme Paneli{% endblock %}
+{% block content %}
+<div class="p-6 space-y-6">
+    <div class="flex items-center justify-between">
+        <div>
+            <h1 class="text-xl font-semibold text-slate-900">Sunucular</h1>
+            <p class="text-sm text-slate-400">İzlenen sunucuları yönet</p>
+        </div>
+        <a href="/servers/new" class="bg-accent hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg shadow-sm">+ Yeni Sunucu Ekle</a>
+    </div>
+
+    <div class="bg-panel border border-border rounded-xl overflow-hidden shadow-sm">
+        <table class="w-full text-sm">
+            <thead class="bg-panel2 text-slate-500 text-xs uppercase tracking-wide">
+                <tr>
+                    <th class="text-left px-4 py-3">Ad</th>
+                    <th class="text-left px-4 py-3">Adres</th>
+                    <th class="text-left px-4 py-3">Hostname</th>
+                    <th class="text-left px-4 py-3">Portlar</th>
+                    <th class="text-left px-4 py-3">Ping Kontrolü</th>
+                    <th class="text-left px-4 py-3">Durum</th>
+                    <th class="text-right px-4 py-3">İşlemler</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-border">
+                {% for server in servers %}
+                <tr class="hover:bg-panel2/60">
+                    <td class="px-4 py-3 font-medium text-slate-900">{{ server.name }}</td>
+                    <td class="px-4 py-3 text-slate-500">{{ server.address }}</td>
+                    <td class="px-4 py-3 text-slate-500">{{ server.hostname if server.hostname else "-" }}</td>
+                    <td class="px-4 py-3 text-slate-500">{{ server.ports }}</td>
+                    <td class="px-4 py-3 text-slate-500">{{ "Evet" if server.check_ping else "Hayır" }}</td>
+                    <td class="px-4 py-3">
+                        {% if server.enabled %}
+                        <span class="inline-flex items-center gap-1 text-green-600 text-xs"><span class="status-dot status-up"></span> Aktif</span>
+                        {% else %}
+                        <span class="inline-flex items-center gap-1 text-slate-400 text-xs"><span class="status-dot status-disabled"></span> Devre Dışı</span>
+                        {% endif %}
+                    </td>
+                    <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap">
+                        <a href="/servers/{{ server.id }}/edit" class="text-accent hover:underline text-xs">Düzenle</a>
+                        <form action="/servers/{{ server.id }}/toggle" method="post" class="inline">
+                            <button type="submit" class="text-amber-600 hover:underline text-xs">{{ "Devre Dışı Bırak" if server.enabled else "Etkinleştir" }}</button>
+                        </form>
+                        <form action="/servers/{{ server.id }}/delete" method="post" class="inline" onsubmit="return confirm('{{ server.name }} silinsin mi?');">
+                            <button type="submit" class="text-red-600 hover:underline text-xs">Sil</button>
+                        </form>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="px-4 py-10 text-center text-slate-400">Henüz sunucu eklenmedi.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

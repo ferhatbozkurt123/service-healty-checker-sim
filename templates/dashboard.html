@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - Log İzleme Paneli{% endblock %}
+{% block content %}
+<div class="p-6 space-y-6">
+    <div class="flex items-center justify-between">
+        <div>
+            <h1 class="text-xl font-semibold text-slate-900">Dashboard</h1>
+            <p class="text-sm text-slate-400">Tüm sunucuların anlık durumu</p>
+        </div>
+        <div class="text-xs text-slate-400" id="last-refresh">Yükleniyor...</div>
+    </div>
+
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4" id="summary-cards">
+        <div class="bg-panel border border-border rounded-xl p-4 shadow-sm">
+            <div class="text-slate-400 text-xs uppercase tracking-wide">Aktif</div>
+            <div class="text-2xl font-bold text-green-600 mt-1" id="summary-up">-</div>
+        </div>
+        <div class="bg-panel border border-border rounded-xl p-4 shadow-sm">
+            <div class="text-slate-400 text-xs uppercase tracking-wide">Yavaş</div>
+            <div class="text-2xl font-bold text-amber-500 mt-1" id="summary-slow">-</div>
+        </div>
+        <div class="bg-panel border border-border rounded-xl p-4 shadow-sm">
+            <div class="text-slate-400 text-xs uppercase tracking-wide">Pasif / Kapalı</div>
+            <div class="text-2xl font-bold text-red-600 mt-1" id="summary-down">-</div>
+        </div>
+        <div class="bg-panel border border-border rounded-xl p-4 shadow-sm">
+            <div class="text-slate-400 text-xs uppercase tracking-wide">Toplam Sunucu</div>
+            <div class="text-2xl font-bold text-slate-900 mt-1" id="summary-total">-</div>
+        </div>
+    </div>
+
+    <div class="bg-panel border border-border rounded-xl p-4 shadow-sm">
+        <div class="text-sm font-medium text-slate-700 mb-1">Olay Geçmişi — Yavaş/Pasif Kontroller (son 3 saat)</div>
+        <div class="text-xs text-slate-400 mb-3">Yalnızca eşik aşan (Yavaş) veya başarısız (Pasif) kontroller loglanır — veritabanı şişmesini önlemek için başarılı kontroller loglanmaz.</div>
+        <canvas id="perfChart" height="70"></canvas>
+    </div>
+
+    <div class="bg-panel border border-border rounded-xl overflow-hidden shadow-sm">
+        <table class="w-full text-sm">
+            <thead class="bg-panel2 text-slate-500 text-xs uppercase tracking-wide">
+                <tr>
+                    <th class="text-left px-4 py-3">Durum</th>
+                    <th class="text-left px-4 py-3">Sunucu</th>
+                    <th class="text-left px-4 py-3">Adres</th>
+                    <th class="text-left px-4 py-3">Portlar</th>
+                    <th class="text-left px-4 py-3">Ping</th>
+                    <th class="text-left px-4 py-3">Paket Kaybı</th>
+                    <th class="text-left px-4 py-3">TTFB (ort.)</th>
+                    <th class="text-left px-4 py-3">Son Kontrol</th>
+                </tr>
+            </thead>
+            <tbody id="server-table-body" class="divide-y divide-border">
+                {% for s in servers %}
+                <tr>
+                    <td class="px-4 py-3"><span class="text-slate-400">Yükleniyor</span></td>
+                    <td class="px-4 py-3 font-medium text-slate-900">{{ s.name }}</td>
+                    <td class="px-4 py-3 text-slate-500">{{ s.address }}</td>
+                    <td class="px-4 py-3 text-slate-500">-</td>
+                    <td class="px-4 py-3">-</td>
+                    <td class="px-4 py-3">-</td>
+                    <td class="px-4 py-3">-</td>
+                    <td class="px-4 py-3 text-slate-400">-</td>
+                </tr>
+                {% else %}
+                <tr><td colspan="8" class="px-4 py-10 text-center text-slate-400">Henüz sunucu eklenmedi. <a href="/servers/new" class="text-accent hover:underline">Sunucu ekle</a></td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+const STATUS_LABEL = { up: 'Aktif', slow: 'Yavaş', down: 'Pasif', disabled: 'Devre Dışı', unknown: 'Bilinmiyor' };
+const CHECK_LABEL = { ping: 'PING', tcp: 'PORT', http: 'HTTP' };
+
+function statusDot(status) {
+    return `<span class="status-dot status-${status}"></span>`;
+}
+
+function renderPorts(checks) {
+    const portChecks = checks.filter(c => c.check_type !== 'ping');
+    if (portChecks.length === 0) return '<span class="text-slate-300">-</span>';
+    return portChecks.map(c => {
+        const label = c.port ? `${c.port}` : CHECK_LABEL[c.check_type];
+        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-panel2 border border-border text-xs mr-1 mb-1 text-slate-600" title="${CHECK_LABEL[c.check_type]}${c.message ? ' - ' + c.message : ''}">${statusDot(c.status)} ${label}</span>`;
+    }).join('');
+}
+
+function timeAgo(iso) {
+    if (!iso) return '-';
+    const d = new Date(iso + 'Z');
+    const diff = Math.floor((Date.now() - d.getTime()) / 1000);
+    if (diff < 5) return 'şimdi';
+    if (diff < 60) return diff + 's önce';
+    if (diff < 3600) return Math.floor(diff / 60) + 'dk önce';
+    return Math.floor(diff / 3600) + 'sa önce';
+}
+
+async function refreshDashboard() {
+    try {
+        const res = await fetch('/api/dashboard-data');
+        const data = await res.json();
+
+        document.getElementById('summary-up').textContent = data.summary.up;
+        document.getElementById('summary-slow').textContent = data.summary.slow;
+        document.getElementById('summary-down').textContent = data.summary.down;
+        document.getElementById('summary-total').textContent = data.summary.total;
+
+        const tbody = document.getElementById('server-table-body');
+        if (data.servers.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-10 text-center text-slate-400">Henüz sunucu eklenmedi. <a href="/servers/new" class="text-accent hover:underline">Sunucu ekle</a></td></tr>';
+        } else {
+            tbody.innerHTML = data.servers.map(s => `
+                <tr class="hover:bg-panel2/60">
+                    <td class="px-4 py-3">
+                        <span class="inline-flex items-center gap-2">
+                            ${statusDot(s.overall_status)}
+                            <span class="text-xs text-slate-500">${STATUS_LABEL[s.overall_status] || s.overall_status}</span>
+                        </span>
+                    </td>
+                    <td class="px-4 py-3 font-medium text-slate-900">
+                        <a href="/servers/${s.id}/edit" class="hover:text-accent">${s.name}</a>
+                    </td>
+                    <td class="px-4 py-3 text-slate-500">${s.address}</td>
+                    <td class="px-4 py-3">${renderPorts(s.checks)}</td>
+                    <td class="px-4 py-3 ${s.ping_ms > 200 ? 'text-amber-600' : 'text-slate-600'}">${s.ping_ms !== null ? s.ping_ms + ' ms' : '-'}</td>
+                    <td class="px-4 py-3 ${s.packet_loss > 0 ? 'text-amber-600' : 'text-slate-600'}">${s.packet_loss !== null ? s.packet_loss + '%' : '-'}</td>
+                    <td class="px-4 py-3 ${s.avg_ttfb_ms > 1500 ? 'text-amber-600' : 'text-slate-600'}">${s.avg_ttfb_ms !== null ? s.avg_ttfb_ms + ' ms' : '-'}</td>
+                    <td class="px-4 py-3 text-slate-400 text-xs">${timeAgo(s.last_updated)}</td>
+                </tr>
+            `).join('');
+        }
+
+        document.getElementById('last-refresh').textContent = 'Son güncelleme: ' + new Date().toLocaleTimeString('tr-TR');
+    } catch (e) {
+        console.error('dashboard refresh failed', e);
+    }
+}
+
+let perfChart;
+async function refreshChart() {
+    try {
+        const res = await fetch('/api/chart-data');
+        const data = await res.json();
+        const ctx = document.getElementById('perfChart');
+        if (!perfChart) {
+            perfChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: data.labels,
+                    datasets: [
+                        { label: 'Ping (ms)', data: data.ping, borderColor: '#2563eb', backgroundColor: 'rgba(37,99,235,0.08)', tension: 0.3, spanGaps: true },
+                        { label: 'TTFB (ms)', data: data.ttfb, borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.08)', tension: 0.3, spanGaps: true },
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: { legend: { labels: { color: '#64748b' } } },
+                    scales: {
+                        x: { ticks: { color: '#94a3b8' }, grid: { color: '#e2e8f0' } },
+                        y: { ticks: { color: '#94a3b8' }, grid: { color: '#e2e8f0' } },
+                    }
+                }
+            });
+        } else {
+            perfChart.data.labels = data.labels;
+            perfChart.data.datasets[0].data = data.ping;
+            perfChart.data.datasets[1].data = data.ttfb;
+            perfChart.update();
+        }
+    } catch (e) {
+        console.error('chart refresh failed', e);
+    }
+}
+
+refreshDashboard();
+refreshChart();
+setInterval(refreshDashboard, 10000);
+setInterval(refreshChart, 30000);
+</script>
+{% endblock %}

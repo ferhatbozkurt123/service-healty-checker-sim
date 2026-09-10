@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}{{ "Sunucu Düzenle" if mode == "edit" else "Yeni Sunucu" }} - Log İzleme Paneli{% endblock %}
+{% block content %}
+<div class="p-6 max-w-xl">
+    <div class="mb-6">
+        <h1 class="text-xl font-semibold text-slate-900">{{ "Sunucu Düzenle" if mode == "edit" else "Yeni Sunucu Ekle" }}</h1>
+        <p class="text-sm text-slate-400">Kontrol edilecek adres ve portları belirtin</p>
+    </div>
+
+    {% if mode == "edit" and server is none %}
+    <div class="bg-red-50 border border-red-200 text-red-600 rounded-lg p-4 text-sm">Sunucu bulunamadı.</div>
+    {% else %}
+    <form method="post" action="{{ '/servers/' ~ server.id ~ '/edit' if mode == 'edit' else '/servers/new' }}" class="bg-panel border border-border rounded-xl p-6 space-y-5 shadow-sm">
+        <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">Sunucu Adı</label>
+            <input type="text" name="name" required value="{{ server.name if server else '' }}" placeholder="SRV-01"
+                   class="w-full bg-panel2 border border-border rounded-lg px-3 py-2 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
+        </div>
+        <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">IP Adresi / Domain</label>
+            <input type="text" name="address" required value="{{ server.address if server else '' }}" placeholder="203.0.113.10 veya example.com"
+                   class="w-full bg-panel2 border border-border rounded-lg px-3 py-2 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
+            <p class="text-xs text-slate-400 mt-1">Ping ve port kontrolleri bu adrese yapılır.</p>
+        </div>
+        <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">Hostname <span class="text-slate-400 font-normal">(opsiyonel)</span></label>
+            <input type="text" name="hostname" value="{{ server.hostname if server else '' }}" placeholder="server.hostingfirmasi.com"
+                   class="w-full bg-panel2 border border-border rounded-lg px-3 py-2 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
+            <p class="text-xs text-slate-400 mt-1">WHM/cPanel gibi aynı IP üzerinde birden fazla hostname barındıran sunucularda, HTTP(S) kontrolleri (ör. 2087/2083) bu IP'ye bağlanır ama <code class="text-slate-500">Host</code> başlığı olarak bu hostname'i gönderir — böylece doğru vhost health-check edilir. Boş bırakılırsa IP/Domain alanı kullanılır.</p>
+        </div>
+        <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">Kontrol Edilecek Portlar</label>
+            <input type="text" name="ports" value="{{ server.ports if server else '80,443' }}" placeholder="80,443,22,2087,2083"
+                   class="w-full bg-panel2 border border-border rounded-lg px-3 py-2 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
+            <p class="text-xs text-slate-400 mt-1">Virgülle ayırın. 80/443/2083/2087/2096 gibi web portları için TTFB de ölçülür.</p>
+        </div>
+        <div class="flex items-center gap-2">
+            <input type="checkbox" name="check_ping" id="check_ping" {% if not server or server.check_ping %}checked{% endif %}
+                   class="w-4 h-4 rounded border-slate-300 text-accent focus:ring-accent" />
+            <label for="check_ping" class="text-sm text-slate-700">ICMP Ping kontrolü yap</label>
+        </div>
+        <div class="flex items-center gap-3 pt-2">
+            <button type="submit" class="bg-accent hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg shadow-sm">Kaydet</button>
+            <a href="/servers" class="text-slate-400 hover:text-slate-700 text-sm">İptal</a>
+        </div>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}

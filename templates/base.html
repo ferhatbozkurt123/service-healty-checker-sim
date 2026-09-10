@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{% block title %}Log İzleme Paneli{% endblock %}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        bg: '#f1f5f9',
+                        panel: '#ffffff',
+                        panel2: '#eff6ff',
+                        border: '#e2e8f0',
+                        accent: '#2563eb',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { background-color: #f1f5f9; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .status-dot { width: 10px; height: 10px; border-radius: 9999px; display: inline-block; }
+        .status-up { background-color: #22c55e; }
+        .status-slow { background-color: #f59e0b; }
+        .status-down { background-color: #ef4444; }
+        .status-disabled { background-color: #94a3b8; }
+        .status-unknown { background-color: #94a3b8; }
+    </style>
+</head>
+<body class="bg-bg text-slate-700 min-h-screen font-sans">
+    <div class="flex min-h-screen">
+        <aside class="w-60 bg-panel border-r border-border flex flex-col shrink-0">
+            <div class="px-5 py-5 border-b border-border">
+                <div class="flex items-center gap-2">
+                    <div class="w-8 h-8 rounded-lg bg-accent flex items-center justify-center font-bold text-white">L</div>
+                    <div>
+                        <div class="font-semibold text-slate-900 leading-none">Log</div>
+                        <div class="text-xs text-slate-400">İzleme Paneli</div>
+                    </div>
+                </div>
+            </div>
+            <nav class="flex-1 px-3 py-4 space-y-1">
+                <a href="/dashboard" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium hover:bg-panel2 {% if active == 'dashboard' %}bg-panel2 text-accent{% else %}text-slate-500{% endif %}">
+                    <span>📊</span> Dashboard
+                </a>
+                <a href="/servers" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium hover:bg-panel2 {% if active == 'servers' %}bg-panel2 text-accent{% else %}text-slate-500{% endif %}">
+                    <span>🖥️</span> Sunucular
+                </a>
+                <a href="/settings" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium hover:bg-panel2 {% if active == 'settings' %}bg-panel2 text-accent{% else %}text-slate-500{% endif %}">
+                    <span>⚙️</span> Ayarlar
+                </a>
+                <a href="/api/v1/export/csv" target="_blank" class="flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium text-slate-500 hover:bg-panel2 hover:text-accent">
+                    <span>📥</span> CSV Rapor İndir
+                </a>
+            </nav>
+            <div class="px-5 py-4 border-t border-border text-xs text-slate-400">
+                Black-box network monitoring<br />SSH/Root erişimi yoktur.
+            </div>
+        </aside>
+        <main class="flex-1 min-w-0">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+</body>
+</html>

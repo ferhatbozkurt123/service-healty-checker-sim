@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% block title %}Ayarlar - Log İzleme Paneli{% endblock %}
+{% block content %}
+<div class="p-6 max-w-xl space-y-6">
+    <div>
+        <h1 class="text-xl font-semibold text-slate-900">Ayarlar</h1>
+        <p class="text-sm text-slate-400">Telegram bildirimleri, kontrol periyodu ve uyarı eşikleri</p>
+    </div>
+
+    <form method="post" action="/settings" class="bg-panel border border-border rounded-xl p-6 space-y-5 shadow-sm">
+        <div class="border-b border-border pb-4">
+            <h2 class="text-sm font-semibold text-slate-900 mb-3">Telegram Bildirimleri</h2>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Bot Token</label>
+                    <input type="text" name="telegram_bot_token" value="{{ settings.telegram_bot_token if settings else '' }}" placeholder="123456789:AAExampleTokenHere"
+                           class="w-full bg-panel2 border border-border rounded-lg px-3 py-2 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Chat ID</label>
+                    <input type="text" name="telegram_chat_id" value="{{ settings.telegram_chat_id if settings else '' }}" placeholder="-1001234567890"
+                           class="w-full bg-panel2 border border-border rounded-lg px-3 py-2 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
+                </div>
+                <div class="flex items-center gap-2">
+                    <input type="checkbox" name="notifications_enabled" id="notifications_enabled" {% if not settings or settings.notifications_enabled %}checked{% endif %}
+                           class="w-4 h-4 rounded border-slate-300 text-accent focus:ring-accent" />
+                    <label for="notifications_enabled" class="text-sm text-slate-700">Bildirimler etkin</label>
+                </div>
+                <button type="button" id="test-telegram-btn" class="text-xs bg-panel2 border border-border hover:border-accent text-slate-600 px-3 py-1.5 rounded-lg">Telegram Test Mesajı</button>
+                <span id="test-telegram-result" class="text-xs ml-2"></span>
+            </div>
+        </div>
+
+        <div class="border-b border-border pb-4">
+            <h2 class="text-sm font-semibold text-slate-900 mb-3">Discord Webhook Bildirimleri</h2>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Discord Webhook URL</label>
+                    <input type="url" name="discord_webhook_url" value="{{ settings.discord_webhook_url if settings else '' }}" placeholder="https://discord.com/api/webhooks/..."
+                           class="w-full bg-panel2 border border-border rounded-lg px-3 py-2 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
+                </div>
+                <button type="button" id="test-discord-btn" class="text-xs bg-panel2 border border-border hover:border-accent text-slate-600 px-3 py-1.5 rounded-lg">Discord Test Mesajı</button>
+                <span id="test-discord-result" class="text-xs ml-2"></span>
+            </div>
+        </div>
+
+        <div class="border-b border-border pb-4">
+            <h2 class="text-sm font-semibold text-slate-900 mb-3">Sıralı Turlama (Round-Robin)</h2>
+            <div>
+                <label class="block text-sm font-medium text-slate-700 mb-1">Sunucular Arası Bekleme Süresi (saniye)</label>
+                <input type="number" min="5" name="check_interval_seconds" value="{{ settings.check_interval_seconds if settings else 180 }}"
+                       class="w-full bg-panel2 border border-border rounded-lg px-3 py-2 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
+                <p class="text-xs text-slate-400 mt-1">Sunucular tek seferde topluca değil, dairesel bir kuyruk halinde sırayla kontrol edilir (Anti-Block). Bu süre sıradaki sunucuya geçmeden önce beklenecek saniye sayısıdır — varsayılan 180 sn (3 dakika).</p>
+            </div>
+        </div>
+
+        <div class="border-b border-border pb-4">
+            <h2 class="text-sm font-semibold text-slate-900 mb-3">Uyarı Eşikleri</h2>
+            <div class="grid grid-cols-1 gap-3">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">TTFB Eşiği (ms) — üzeri "Yavaş" sayılır</label>
+                    <input type="number" min="1" name="ttfb_threshold_ms" value="{{ settings.ttfb_threshold_ms if settings else 1500 }}"
+                           class="w-full bg-panel2 border border-border rounded-lg px-3 py-2 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Ping Eşiği (ms) — üzeri "Yavaş" sayılır</label>
+                    <input type="number" min="1" name="ping_slow_threshold_ms" value="{{ settings.ping_slow_threshold_ms if settings else 200 }}"
+                           class="w-full bg-panel2 border border-border rounded-lg px-3 py-2 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Paket Kaybı Eşiği (%) — üzeri "Pasif" sayılır</label>
+                    <input type="number" min="0" max="100" name="packet_loss_threshold" value="{{ settings.packet_loss_threshold if settings else 20 }}"
+                           class="w-full bg-panel2 border border-border rounded-lg px-3 py-2 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">Uyarı Tekrar Aralığı / Cooldown (dakika)</label>
+                    <input type="number" min="1" name="alert_cooldown_minutes" value="{{ settings.alert_cooldown_minutes if settings else 15 }}"
+                           class="w-full bg-panel2 border border-border rounded-lg px-3 py-2 text-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-accent" />
+                    <p class="text-xs text-slate-400 mt-1">Sorun devam ederken bu aralıkla tekrar Telegram/Discord uyarısı gönderilir.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-3 pt-1">
+            <button type="submit" class="bg-accent hover:bg-blue-700 text-white text-sm font-medium px-4 py-2 rounded-lg shadow-sm">Kaydet</button>
+        </div>
+    </form>
+</div>
+
+<script>
+document.getElementById('test-telegram-btn').addEventListener('click', async () => {
+    const resultEl = document.getElementById('test-telegram-result');
+    resultEl.textContent = 'Gönderiliyor...';
+    resultEl.className = 'text-xs ml-2 text-slate-400';
+    try {
+        const res = await fetch('/settings/test-telegram', { method: 'POST' });
+        const data = await res.json();
+        if (data.ok) {
+            resultEl.textContent = '✅ Gönderildi';
+            resultEl.className = 'text-xs ml-2 text-green-600';
+        } else {
+            resultEl.textContent = '❌ Gönderilemedi (önce ayarları kaydedin)';
+            resultEl.className = 'text-xs ml-2 text-red-600';
+        }
+    } catch (e) {
+        resultEl.textContent = '❌ Hata';
+        resultEl.className = 'text-xs ml-2 text-red-600';
+    }
+});
+
+document.getElementById('test-discord-btn').addEventListener('click', async () => {
+    const resultEl = document.getElementById('test-discord-result');
+    resultEl.textContent = 'Gönderiliyor...';
+    resultEl.className = 'text-xs ml-2 text-slate-400';
+    try {
+        const res = await fetch('/settings/test-discord', { method: 'POST' });
+        const data = await res.json();
+        if (data.ok) {
+            resultEl.textContent = '✅ Gönderildi';
+            resultEl.className = 'text-xs ml-2 text-green-600';
+        } else {
+            resultEl.textContent = '❌ Gönderilemedi (önce URL kaydedin)';
+            resultEl.className = 'text-xs ml-2 text-red-600';
+        }
+    } catch (e) {
+        resultEl.textContent = '❌ Hata';
+        resultEl.className = 'text-xs ml-2 text-red-600';
+    }
+});
+</script>
+{% endblock %}
